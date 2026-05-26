@@ -2,11 +2,6 @@ import os
 import re
 from urllib.parse import unquote
 
-from wikmd.config import WikmdConfig
-
-cfg = WikmdConfig()
-
-
 def extend_ids(links):
     for link in links:
         for l in link["links"]:
@@ -15,8 +10,7 @@ def extend_ids(links):
                     l["id"] = i["id"]
     return links
 
-
-def find_links():
+def find_links(cfg):
     links = []
     # regex for links (excluding images)
     pattern = r'[^!]\[(.+?)\]\((.+?)\)'

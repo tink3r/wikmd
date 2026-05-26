@@ -21,6 +21,8 @@ from flask import (
     send_from_directory,
     url_for,
 )
+from flask.logging import default_handler
+
 from lxml.html.clean import clean_html
 from werkzeug.utils import safe_join
 from wikmd import knowledge_graph
@@ -32,6 +34,17 @@ from wikmd.plugins.load_plugins import PluginLoader
 from wikmd.search import Search, Watchdog
 from wikmd.utils import pathify, secure_filename
 from wikmd.web_dependencies import get_web_deps
+
+root_logger = logging.getLogger()
+root_logger.setLevel(logging.INFO)
+root_logger.addHandler(default_handler)
+
+# console logger
+#app.logger.setLevel(logging.INFO)
+
+# file logger
+#logger = logging.getLogger('werkzeug')
+#logger.setLevel(logging.ERROR)
 
 SESSIONS = []
 
@@ -52,21 +65,14 @@ app = Flask(__name__,
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER_PATH
 app.config['SECRET_KEY'] = cfg.secret_key
 
-# console logger
-app.logger.setLevel(logging.INFO)
-
-# file logger
-logger = logging.getLogger('werkzeug')
-logger.setLevel(logging.ERROR)
-
 web_deps = get_web_deps(cfg.local_mode, app.logger)
 
 # plugins
 plugins = PluginLoader(flask_app=app, config=cfg, plugins=cfg.plugins, web_deps=web_deps).get_plugins()
 
-wrm = WikiRepoManager(flask_app=app)
+wrm = WikiRepoManager(cfg=cfg)
 cache = Cache(cfg.cache_dir)
-im = ImageManager(app, cfg)
+im = ImageManager(cfg)
 
 SYSTEM_SETTINGS = {
     "darktheme": False,
@@ -432,7 +438,7 @@ def edit(page):
                 system=SYSTEM_SETTINGS
             )
         else:
-            logger.error(f"{filename} does not exists. Creating a new one.")
+            app.logger.error(f"{filename} does not exists. Creating a new one.")
             return render_template(
                 "new.html",
                 content="",
@@ -474,7 +480,7 @@ def communicate_plugins():
 @app.route('/knowledge-graph', methods=['GET'])
 def graph():
     global links
-    links = knowledge_graph.find_links()
+    links = knowledge_graph.find_links(cfg)
     return render_template("knowledge-graph.html", links=links, system=SYSTEM_SETTINGS)
 
 

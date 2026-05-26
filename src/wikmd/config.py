@@ -1,8 +1,11 @@
 import os
+import logging
 
 import yaml
 
-WIKMD_CONFIG_FILE = "wikmd-config.yaml"
+cfg_logger = logging.getLogger(__name__)
+
+WIKMD_CONFIG_FILE_DEFAULT = "wikmd-config.yaml"
 
 # Default config parameters
 WIKMD_HOST_DEFAULT = "0.0.0.0"
@@ -52,11 +55,8 @@ def config_list(yaml_config, config_item_name, default_value):
     if os.getenv(config_item_name.upper()):
         # Env Var in the form `EXAMPLE="a, b, c, d"` or `EXAMPLE="a,b,c,d"`
         return [ext.strip() for ext in os.getenv(config_item_name.upper()).split(",")]
-    elif yaml_config[config_item_name.lower()]:
-        return yaml_config[config_item_name.lower()]
     else:
-        return default_value
-
+        return yaml_config.get(config_item_name.lower(), default_value)
 
 class WikmdConfig:
     """
@@ -72,8 +72,17 @@ class WikmdConfig:
             os.path.join(os.getcwd(), os.path.dirname(__file__)))
 
         # .yaml config file
-        with open(os.path.join(__location__, WIKMD_CONFIG_FILE)) as f:
-            yaml_config = yaml.safe_load(f)
+        WIKMD_CONFIG_FILE = os.getenv("WIKMD_CONFIG_FILE") or os.path.join(__location__, WIKMD_CONFIG_FILE_DEFAULT)
+        cfg_logger.info(f"Using config file at {WIKMD_CONFIG_FILE}")
+
+        yaml_config = {}
+        try:
+            f = open(WIKMD_CONFIG_FILE)
+        except FileNotFoundError:
+            cfg_logger.warning(f"Config file not found at {WIKMD_CONFIG_FILE} continuing without config file and environment variables or built-in defaults")
+        else:
+            with f:
+                yaml_config = yaml.safe_load(f)
 
         # Load config parameters from env. vars, yaml or default values (the firsts take precedence)
         self.wikmd_host = os.getenv("WIKMD_HOST") or yaml_config.get("wikmd_host", WIKMD_HOST_DEFAULT)
